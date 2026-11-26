@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>อาคารโรงผลิตกระสุน – 3D Model (แบบเลขที่ 12058/64)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{--red:#c8121b;--red-d:#9d0d15;--ink:#1d2330;--mut:#6a7384;--line:#e4e7ee;--bg:#f5f6fa}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f3;color:var(--ink);font-family:"Leelawadee UI","Sarabun",Tahoma,sans-serif}
+  #app{display:flex;height:100%;width:100%}
+  #view{position:relative;flex:1 1 auto;min-width:0;height:100%}
+  canvas{display:block;cursor:grab;touch-action:none}
+  canvas:active{cursor:grabbing}
+
+  /* ---------- แถบควบคุมด้านซ้าย (ไม่ซ้อนทับภาพ 3D) ---------- */
+  #ui{flex:0 0 330px;height:100%;overflow-y:auto;background:var(--bg);border-right:1px solid var(--line);
+      box-shadow:2px 0 14px rgba(20,30,60,.18);z-index:2;transition:flex-basis .25s,padding .25s}
+  #ui.collapsed{flex-basis:0;overflow:hidden;border:0;box-shadow:none}
+  #ui .in{width:330px;padding:0 0 18px}
+  .hd{background:linear-gradient(135deg,var(--red),var(--red-d));color:#fff;padding:14px 16px 12px}
+  .hd h1{margin:0;font-size:17px;line-height:1.3;font-weight:700}
+  .hd p{margin:3px 0 0;font-size:11.5px;opacity:.88}
+  .sec{padding:12px 14px 2px}
+  .sec h2{margin:0 0 7px;font-size:11.5px;letter-spacing:.04em;color:var(--mut);font-weight:700;text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #ui button.chip{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:#fff;
+      color:var(--ink);cursor:pointer;font:inherit;font-size:12.5px;text-align:left;line-height:1.25;transition:all .15s}
+  #ui button.chip i{font-style:normal;font-size:15px}
+  #ui button.chip:hover{border-color:var(--red);transform:translateY(-1px);box-shadow:0 3px 8px rgba(200,18,27,.15)}
+  #ui button.chip.active{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 3px 10px rgba(200,18,27,.35)}
+  .sw{display:flex;align-items:center;justify-content:space-between;padding:6px 2px;font-size:13px;cursor:pointer;user-select:none}
+  .sw input{display:none}
+  .sw .t{position:relative;width:38px;height:21px;border-radius:21px;background:#c5cad6;transition:background .2s;flex:none}
+  .sw .t:after{content:"";position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .sw input:checked + .t{background:var(--red)}
+  .sw input:checked + .t:after{transform:translateX(17px)}
+  .row{display:flex;gap:6px}
+  .row button{flex:1}
+  .tip{margin:12px 14px 0;padding:10px 12px;background:#fff;border:1px dashed #cfd4df;border-radius:10px;font-size:11.5px;color:var(--mut);line-height:1.65}
+  .tip b{color:var(--ink)}
+  kbd{background:#eceff5;border:1px solid #d3d8e3;border-radius:4px;padding:0 5px;font:inherit;font-size:11px}
+
+  /* ---------- ปุ่มเมนู + แถบเครื่องมือลอย ---------- */
+  #uiToggle{position:absolute;left:10px;top:10px;z-index:3;padding:6px 11px;border:0;border-radius:10px;background:rgba(255,255,255,.94);
+      box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer;font:inherit;font-size:13px}
+  #tools{position:absolute;right:12px;top:12px;z-index:3;display:flex;flex-direction:column;gap:7px}
+  #tools button{width:40px;height:40px;border:0;border-radius:12px;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(0,0,0,.25);
+      cursor:pointer;font-size:18px;transition:transform .15s}
+  #tools button:hover{transform:scale(1.08);background:#fff}
+
+  /* ---------- การ์ดข้อมูลห้อง (คลิกที่ห้อง) ---------- */
+  #roomCard{position:absolute;left:14px;bottom:14px;z-index:3;width:min(340px,calc(100% - 28px));max-height:55%;overflow:auto;background:rgba(255,255,255,.97);
+      border-radius:14px;box-shadow:0 8px 28px rgba(15,25,50,.35);padding:12px 14px;opacity:0;transform:translateY(14px);pointer-events:none;transition:all .22s}
+  #roomCard.show{opacity:1;transform:none;pointer-events:auto}
+  #roomCard h3{margin:0 24px 2px 0;font-size:15px;color:var(--red-d)}
+  #rcMeta{font-size:11.5px;color:var(--mut);margin-bottom:6px}
+  #rcList{list-style:none;margin:0 0 8px;padding:0;font-size:12.5px}
+  #rcList li{padding:3px 0;border-bottom:1px solid var(--line)}
+  #rcList li span{display:block;color:var(--mut);font-size:11.5px}
+  #rcClose{position:absolute;right:8px;top:6px;border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}
+  #rcZoom{border:0;border-radius:9px;background:var(--red);color:#fff;padding:6px 12px;cursor:pointer;font:inherit;font-size:12.5px}
+
+  @media (max-width:760px){
+    #app{flex-direction:column}
+    #ui{flex:0 0 auto;max-height:44%;width:100%;height:auto;border-right:0}
+    #ui .in{width:100%}
+    #ui.collapsed{max-height:0}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+<div id="ui"><div class="in">
+  <div class="hd">
+    <h1>อาคารโรงผลิตกระสุน</h1>
+    <p>โมเดล 3 มิติแบบโต้ตอบ • แบบเลขที่ 12058/64 • กองบัญชาการตำรวจตระเวนชายแดน</p>
+  </div>
+
+  <div class="sec"><h2>มุมมองภายนอก</h2>
+    <div class="grid">
+      <button class="chip" data-v="sw"><i>🏢</i>หน้าอาคาร (ตะวันตก-ใต้)</button>
+      <button class="chip" data-v="front"><i>📷</i>มุมเดียวกับภาพจริง</button>
+      <button class="chip" data-v="ne"><i>↗️</i>ด้านหลัง (เหนือ-ตะวันออก)</button>
+      <button class="chip" data-v="se"><i>🎯</i>ด้านใต้ (ตู้ยิง)</button>
+      <button class="chip" data-v="nw"><i>↖️</i>ด้านเหนือ-ตะวันตก</button>
+      <button class="chip" data-v="top"><i>🗺️</i>แปลนจากด้านบน</button>
+    </div>
+  </div>
+
+  <div class="sec"><h2>ตัดหลังคา + เฟอร์นิเจอร์</h2>
+    <div class="grid">
+      <button class="chip" data-v="cut"><i>🪑</i>ภาพรวมทั้งอาคาร</button>
+      <button class="chip" data-v="cut_ne"><i>🔄</i>ตัดหลังคา (ด้านหลัง)</button>
+      <button class="chip" data-v="cut_w"><i>🏛️</i>ฝั่งสำนักงาน</button>
+      <button class="chip" data-v="range_cut"><i>🔫</i>ตู้ยิง 25 หลา</button>
+    </div>
+  </div>
+
+  <div class="sec"><h2>เดินชมภายใน</h2>
+    <div class="grid">
+      <button class="chip" data-v="in_office"><i>💼</i>สำนักงาน</button>
+      <button class="chip" data-v="in_meeting"><i>👥</i>ห้องประชุม</button>
+      <button class="chip" data-v="in_store"><i>📦</i>ห้องเก็บกระสุน</button>
+      <button class="chip" data-v="in_prod"><i>⚙️</i>ห้องผลิต</button>
+      <button class="chip" data-v="in_wc"><i>🚻</i>ห้องน้ำ</button>
+      <button class="chip" data-v="in_sw"><i>🧪</i>ห้องทดสอบกระสุน</button>
+      <button class="chip" data-v="in_door"><i>🚪</i>ประตูบานเลื่อน ป11</button>
+      <button class="chip" data-v="in_range"><i>🎯</i>ในตู้ยิง 25 หลา</button>
+    </div>
+  </div>
+
+  <div class="sec"><h2>การแสดงผล</h2>
+    <label class="sw">หลังคา<input type="checkbox" id="tRoof" checked><span class="t"></span></label>
+    <label class="sw">ตัดผนัง (ดูภายใน)<input type="checkbox" id="tCut"><span class="t"></span></label>
+    <label class="sw">ชื่อห้อง<input type="checkbox" id="tLab"><span class="t"></span></label>
+    <label class="sw">เปิดไฟภายใน<input type="checkbox" id="tLight"><span class="t"></span></label>
+    <label class="sw">เปิดประตูบานเลื่อน ป11<input type="checkbox" id="tDoor"><span class="t"></span></label>
+    <label class="sw">หมุนอัตโนมัติ<input type="checkbox" id="tRot"><span class="t"></span></label>
+  </div>
+
+  <div class="sec"><h2>เครื่องมือ</h2>
+    <div class="row">
+      <button class="chip" id="bShot"><i>📸</i>บันทึกภาพ</button>
+      <button class="chip" id="bFull"><i>⛶</i>เต็มจอ</button>
+      <button class="chip" id="bReset"><i>↺</i>รีเซ็ต</button>
+    </div>
+  </div>
+
+  <div class="tip">
+    <b>ลากเมาส์</b> หมุน • <b>ล้อเมาส์</b> ซูม • <b>คลิกขวาลาก</b> เลื่อน (มือถือ: ลาก/บีบนิ้ว)<br>
+    <b>คลิกที่ห้อง</b> เพื่อดูขนาดและครุภัณฑ์ • <b>คลิกที่ประตูเหล็ก</b> ในตู้ยิงเพื่อเปิด/ปิด<br>
+    คีย์ลัด: <kbd>1</kbd>–<kbd>0</kbd> เปลี่ยนมุมมอง • <kbd>R</kbd> หลังคา • <kbd>C</kbd> ตัดผนัง • <kbd>L</kbd> ชื่อห้อง • <kbd>D</kbd> ประตู
+  </div>
+</div></div>
+
+<div id="view">
+  <button id="uiToggle" title="ซ่อน/แสดงแผงควบคุม">☰ เมนู</button>
+  <div id="tools">
+    <button id="tShot" title="บันทึกภาพ" onclick="document.getElementById('bShot').click()">📸</button>
+    <button id="tFull" title="เต็มจอ" onclick="document.getElementById('bFull').click()">⛶</button>
+  </div>
+  <div id="roomCard">
+    <button id="rcClose" title="ปิด">×</button>
+    <h3 id="rcTitle"></h3>
+    <div id="rcMeta"></div>
+    <ul id="rcList"></ul>
+    <button id="rcZoom">🔍 ดูห้องนี้ใกล้ ๆ</button>
+  </div>
+</div>
+</div>
+<script>
+  document.getElementById('uiToggle').onclick = function () {
+    document.getElementById('ui').classList.toggle('collapsed');
+  };
+</script>
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>
